@@ -35,9 +35,6 @@ import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
-import com.qualcomm.hardware.limelightvision.LLResult;
-import com.qualcomm.hardware.limelightvision.Limelight3A;
-import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 /*
  * This OpMode executes a Tank Drive control TeleOp a direct drive robot
  * The code is structured as an Iterative OpMode
@@ -51,24 +48,19 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
  * Remove or comment out the @Disabled line to add this OpMode to the Driver Station OpMode list
  */
 
-@TeleOp(name="Tortl-hakkor-telop-mech-preview", group="Robot")
+@TeleOp(name="Tortl-hakkor-telop-mech-onlydrive", group="Robot")
 //@Disabled
-public class turtlmechpreview extends OpMode{
+public class turtlmechjustdrivefeed extends OpMode{
 
     /* Declare OpMode members. */
-    private Limelight3A limelight;
     public DcMotor  frontleftDrive   = null;
-    public DcMotorEx Shooter   = null;
-    public CRServo  Feeder   = null;
     public DcMotor  frontrightDrive  = null;
     public DcMotor  topClaw    = null;
     public DcMotor  backrightDrive  = null;
     public DcMotor  backleftDrive    = null;
-    public CRServo    leftClaw    = null;
-    public CRServo    rightClaw   = null;
-    public DcMotorEx  turretspin    = null;
-    // determine timers
-    private ElapsedTime timer = new ElapsedTime();
+
+// determine timers
+private ElapsedTime timer = new ElapsedTime();
 //define variables
 
     /*
@@ -82,31 +74,29 @@ public class turtlmechpreview extends OpMode{
         backleftDrive  = hardwareMap.get(DcMotor.class, "backleft_drive");
         backrightDrive = hardwareMap.get(DcMotor.class, "backright_drive");
         topClaw  = hardwareMap.get(DcMotor.class, "top_claw");
-        leftClaw   = hardwareMap.get(CRServo.class, "left_claw");
-        rightClaw  = hardwareMap.get(CRServo.class, "right_claw");
-        Feeder  = hardwareMap.get(CRServo.class, "Feeder");
-        Shooter  = hardwareMap.get(DcMotorEx.class, "Shooter");
-        turretspin  = hardwareMap.get(DcMotorEx.class, "turretspin");
+
 
         // To drive forward, most robots need the motor on one side to be reversed, because the axles point in opposite directions.
         // Pushing the left and right sticks forward MUST make robot go forward. So adjust these two lines based on your first test drive.
         // Note: The settings here assume direct drive on left and right wheels.  Gear Reduction or 90 Deg drives may require direction flips
-        frontleftDrive.setDirection(DcMotor.Direction.REVERSE);
-        backrightDrive.setDirection(DcMotor.Direction.REVERSE);
         topClaw.setDirection(DcMotor.Direction.FORWARD);
-        leftClaw.setDirection(CRServo.Direction.REVERSE);
-        rightClaw.setDirection(CRServo.Direction.FORWARD);
+        frontleftDrive.setDirection(DcMotor.Direction.REVERSE);
+        backleftDrive.setDirection(DcMotor.Direction.REVERSE);
+        frontrightDrive.setDirection(DcMotor.Direction.REVERSE);
+        backrightDrive.setDirection(DcMotor.Direction.REVERSE);
+
 
         // If there are encoders connected, switch to RUN_USING_ENCODER mode for greater accuracy
         backleftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         backrightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         frontleftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         frontrightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        Shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        turretspin.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        // Define and initialize ALL installed servos.
-
+        // Make it brake when driving is 0 :D
+        backleftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        backrightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        frontleftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        frontrightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         // Send telemetry message to signify robot waiting;
         telemetry.addData(">", "Robot Ready.  Press START. NOW, I SAID PRESS START. DO ITTTTTTTTT");    //
     }
@@ -125,9 +115,7 @@ public class turtlmechpreview extends OpMode{
      */
     @Override
     public void start() {
-        limelight = hardwareMap.get(Limelight3A.class, "limelight");
-        limelight.pipelineSwitch(0); // Matches the pipeline you set up on your laptop
-        limelight.start();
+
     }
 
     /*
@@ -136,81 +124,51 @@ public class turtlmechpreview extends OpMode{
     @Override
     public void loop() {
 
-        LLResult result = limelight.getLatestResult();
-        if (result != null && result.isValid()) {
-            telemetry.addData("Target Found!", true);
-            telemetry.addData("tx (Horizontal Offset)", result.getTx());
-            telemetry.addData("ty (Vertical Offset)", result.getTy());
-        } else {
-            telemetry.addData("Target Found!", false);
-        }
+
         double y;
         double x;
         double turn;
-        double turturn;
+        double speedup;
         y = -gamepad1.left_stick_y*globalvar.MAX_DRIVE_SPEED;
         x = gamepad1.left_stick_x*globalvar.MAX_DRIVE_SPEED;
         turn = gamepad1.right_stick_x;
-        turturn = gamepad2.right_stick_x;
+
+        // fun fact this speedup was derived from a bug lol.
+        if (gamepad1.right_stick_y<0)
+        {speedup = gamepad1.right_stick_y;} else
+        {speedup = 0;}
+
 
 
 
         // Run wheels in tank mode (note: The joystick goes negative when pushed forward, so negate it)
-         turretspin.setPower(turturn);
-
-        frontrightDrive.setPower((y+-x)*(1+turn));
-        frontleftDrive.setPower((y+x)*(1-turn));
-        backleftDrive.setPower((y+-x)*(1-turn));
-        backrightDrive.setPower((y+x)*(1+turn));
+        frontrightDrive.setPower((y+-x-turn)*-(1-speedup));
+        frontleftDrive.setPower((y+x+turn)*(1-speedup));
+        backleftDrive.setPower((y+-x+turn)*(1-speedup));
+        backrightDrive.setPower((y+x-turn)*-(1-speedup));
         // Use triggers to run the good ol shooter! (right trigger shoot and right bumper to unshoot/unjam idk whatever ya wanna call it
-        if (gamepad2.right_trigger>0.2&&16>result.getTx()) {
-            if (globalvar.MIN_SHOOT_VELOCITY < Shooter.getVelocity()) {
-                Feeder.setPower(globalvar.FEED_POWER);
-            } else {
-                Feeder.setPower(-globalvar.FEED_POWER);
-            }
-            if (globalvar.MAX_SHOOT_VELOCITY > Shooter.getVelocity()) {
-                Shooter.setPower(globalvar.SHOOT_MAX_POWER);
-            } else {
-                Shooter.setPower(0);
-            }
-        } else if (gamepad2.right_bumper) {
-            Feeder.setPower(-globalvar.FEED_POWER);
-            Shooter.setPower(globalvar.SHOOT_REVERSE_POWER);
-            timer.reset();
-        }
-        else
-        {
-            Shooter.setPower(0.0);
-            Feeder.setPower(0.0);
-            timer.reset();
 
-        }
         // Use gamepad buttons to move the arm up (Y) and down (A)
         if (gamepad1.y) {
             topClaw.setPower(globalvar.ARM_UP_POWER);
-            leftClaw.setPower(globalvar.ARM_UP_POWER);
-            rightClaw.setPower(globalvar.ARM_UP_POWER);
+
         } else if (gamepad1.a) {
             topClaw.setPower(globalvar.ARM_DOWN_POWER);
-            leftClaw.setPower(globalvar.ARM_DOWN_POWER);
-            rightClaw.setPower(globalvar.ARM_DOWN_POWER);
+
         }
         else
         {  topClaw.setPower(0.0);
-            leftClaw.setPower(0.0);
-            rightClaw.setPower(0.0);
         }
 
         // Send telemetry message to signify robot running;
 
         telemetry.addData("timer", "%.2f", timer.seconds());
-        if (gamepad1.right_bumper) {
-            telemetry.addData("flywheel_set_speed", "%.2f", globalvar.SHOOT_REVERSE_POWER);
-        } else {
-            telemetry.addData("flywheel_set_speed", "%.2f", gamepad1.right_trigger * globalvar.SHOOT_MAX_POWER);
-        };
-    }
+       if (gamepad1.right_bumper) {
+           telemetry.addData("flywheel_set_speed", "%.2f", globalvar.SHOOT_REVERSE_POWER);
+    } else {
+           telemetry.addData("flywheel_set_speed", "%.2f", gamepad1.right_trigger * globalvar.SHOOT_MAX_POWER);
+       };
+       }
 
 
     /*
